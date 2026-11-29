@@ -1,10 +1,12 @@
 import pytest
 
+from audience import synthetic
 from audience.brief import Brief
-from audience.graph import build_hypothesis_graph
+from audience.graph import run_plan
 from audience.hypothesis import Hypothesis, Targeting, fingerprint, join, missing_required
 from audience.llm import FakeChatModel
 from audience.sources import SOURCES
+from audience.text_to_sql import MockTextToSql
 from tests.initial_design import blended_ideas
 
 LAUNCH = Brief(markets=["DE", "JP"], product_line="monitor", campaign_type="launch")
@@ -123,8 +125,13 @@ def test_sales_kit_source_skips_products_without_a_kit():
 # --- the graph ----------------------------------------------------------------
 
 
-def test_graph_runs_all_sources_in_parallel_and_joins(fake_llm):
-    out = build_hypothesis_graph(fake_llm).invoke({"brief": LAUNCH})
+@pytest.fixture(scope="module")
+def agent():
+    return MockTextToSql(synthetic.load(synthetic.generate(n_members=500, seed=0)))
+
+
+def test_graph_runs_all_sources_in_parallel_and_joins(fake_llm, agent):
+    out = run_plan(LAUNCH, fake_llm, agent)
     runs = {r["source"]: r["status"] for r in out["source_runs"]}
     assert set(runs) == set(SOURCES)
     assert out["missing_required"] == []
@@ -133,8 +140,8 @@ def test_graph_runs_all_sources_in_parallel_and_joins(fake_llm):
     assert any(len(h.sources) > 1 for h in out["ideas"])  # at least one cross-source merge
 
 
-def test_graph_reports_a_required_source_that_produced_nothing(fake_llm):
+def test_graph_reports_a_required_source_that_produced_nothing(fake_llm, agent):
     brief = Brief(markets=["US"], product_line="router", campaign_type="launch")  # no kit
-    out = build_hypothesis_graph(fake_llm).invoke({"brief": brief})
+    out = run_plan(brief, fake_llm, agent)
     assert out["missing_required"] == ["sales_kit"]
     assert {r["source"]: r["status"] for r in out["source_runs"]}["sales_kit"] == "skipped"

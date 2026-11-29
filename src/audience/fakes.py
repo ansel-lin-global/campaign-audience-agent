@@ -32,11 +32,27 @@ def _source_ideas(brief: dict) -> dict:
                 "targeting": {"action": "viewed", "product_lines": [p], "window_days": 120},
             },
             {
-                "label": f"{p.capitalize()} owners ready to upgrade",
-                "targeting": {"action": "bought", "product_lines": [p], "window_days": 730},
+                "label": f"High-value {p} owners ready to upgrade",
+                "targeting": {"action": "bought", "product_lines": [p], "qualifier": "high-value"},
             },
         ]
     }
+
+
+def _negotiation(context: dict) -> dict:
+    brief = context["brief"]
+    known = {
+        "window": (
+            "730" if brief["campaign_type"] == "winback" else "365",
+            f"default look-back for a {brief['campaign_type']} campaign",
+        ),
+        "term:high-value": ("300", "store definition: an order of 300 or more"),
+        "markets": (",".join(brief["markets"]), "markets named in the brief"),
+    }
+    questions = [q["id"] for q in context["questions"]]
+    if any(q not in known for q in questions):
+        return {"answers": [], "give_up": True, "reason": "the brief does not say"}
+    return {"answers": [{"id": q, "value": known[q][0], "basis": known[q][1]} for q in questions]}
 
 
 def fake_responder(prompt: str, schema: type) -> dict:
@@ -44,4 +60,6 @@ def fake_responder(prompt: str, schema: type) -> dict:
         return _brief(prompt.split("Brief:", 1)[1])
     if schema.__name__ == "SourceIdeas":
         return _source_ideas(json.loads(prompt.split("Brief JSON:", 1)[1]))
+    if schema.__name__ == "NegotiationReply":
+        return _negotiation(json.loads(prompt.split("Context JSON:", 1)[1]))
     raise ValueError(f"fake LLM has no answer for {schema.__name__}")

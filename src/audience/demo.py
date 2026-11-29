@@ -8,21 +8,11 @@ import argparse
 from audience import synthetic
 from audience.brief import extract_brief
 from audience.fakes import fake_responder
-from audience.graph import build_hypothesis_graph
-from audience.hypothesis import Hypothesis
+from audience.graph import run_plan
 from audience.llm import ChatModel, FakeChatModel, GeminiChatModel
 from audience.text_to_sql import MockTextToSql
 
 DEFAULT_BRIEF = "Launch our new monitor in DE and JP"
-
-
-def question(h: Hypothesis, markets: list[str]) -> str:
-    t = h.targeting
-    where = f" in {' and '.join(markets)}" if markets else ""
-    return (
-        f"How many members{where} {t.action} a {' or '.join(t.product_lines)} "
-        f"in the last {t.window_days} days?"
-    )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -42,7 +32,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Product line: {brief.product_line}")
     print(f"Campaign type: {brief.campaign_type}")
 
-    out = build_hypothesis_graph(llm).invoke({"brief": brief})
+    out = run_plan(brief, llm, agent)
     print("\nSources:")
     for run in out["source_runs"]:
         print(f"  {run['source']:<13} {run['status']:<8} {run['ideas']} ideas")
@@ -50,9 +40,13 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Missing required source: {', '.join(out['missing_required'])}")
 
     print(f"\nAudience ideas ({len(out['ideas'])} after removing duplicates):")
-    for h in out["ideas"]:
-        count = agent.ask(question(h, brief.markets)).count
-        print(f"  {count:>6,} members  {h.label}  [{', '.join(h.sources)}]")
+    for h, ev in zip(out["ideas"], out["evidence"], strict=True):
+        size = f"{ev.count:>6,} members" if ev.count is not None else f"{ev.status:>14}"
+        print(f"  {size}  {h.label}  [{', '.join(h.sources)}]")
+        for c in ev.conditions:
+            print(f"  {'':>14}  negotiated {c.id} = {c.value} ({c.basis})")
+        if ev.reason:
+            print(f"  {'':>14}  {ev.reason}")
 
 
 if __name__ == "__main__":
