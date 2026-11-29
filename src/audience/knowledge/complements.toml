@@ -1,0 +1,6 @@
+# Product lines that are often bought together. Edit this file, not code.
+monitor = ["laptop", "keyboard"]
+laptop = ["headset", "monitor"]
+headset = ["laptop"]
+router = ["laptop"]
+keyboard = ["monitor"]
