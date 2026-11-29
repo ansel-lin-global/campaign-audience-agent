@@ -2,19 +2,24 @@
 
 Five hypothesis sources run in parallel, a deterministic join pools them, then one
 evidence branch per idea sizes it through the text-to-SQL agent (`Send` map-reduce).
+The plan then pauses for the marketer (`interrupt()`) and loops on their replies until
+they accept or the revision cap is reached.
 """
 
+import itertools
 import operator
-from typing import Annotated, TypedDict
+from typing import Annotated, Any, TypedDict
 
 import duckdb
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
-from langgraph.types import Send
+from langgraph.types import Command, Send, interrupt
 
 from audience.brief import Brief
 from audience.evidence import Evidence, fetch_evidence
 from audience.hypothesis import Hypothesis, fingerprint, join, missing_required
 from audience.llm import ChatModel
+from audience.refine import Card, Reply, build_cards, revise
 from audience.sizing import Sizing, size
 from audience.sources import SOURCES, Source
 from audience.text_to_sql import TextToSqlProvider
@@ -28,9 +33,16 @@ class PlanState(TypedDict, total=False):
     source_runs: Annotated[list[dict], operator.add]
     ideas: list[Hypothesis]
     missing_required: list[str]
+    reply: dict
     evidence_raw: Annotated[list[Evidence], operator.add]  # branches append, in any order
     evidence: list[Evidence]  # one per idea, in idea order
     sizing: list[Sizing | None]  # one per idea; None when there is no evidence to size
+    cards: list[Card]  # what the marketer sees
+    reserve: list[Card]  # sized ideas not shown yet, used for "want other"
+    excluded: list[str]  # fingerprints swapped out in this plan; never shown again
+    revisions: int
+    status: str  # awaiting_feedback | accepted | capped
+    message: str
 
 
 class EvidenceTask(TypedDict):
@@ -81,9 +93,36 @@ def _evidence_join(state: PlanState) -> dict:
 def _sizing_node(warehouse: duckdb.DuckDBPyConnection):
     def run(state: PlanState) -> dict:
         markets = state["brief"].markets
-        return {"sizing": [size(warehouse, e, markets) for e in state["evidence"]]}
+        sizing = [size(warehouse, e, markets) for e in state["evidence"]]
+        cards, reserve = build_cards(state["ideas"], state["evidence"], sizing)
+        return {
+            "sizing": sizing,
+            "cards": cards,
+            "reserve": reserve,
+            "excluded": [],
+            "revisions": 0,
+            "status": "awaiting_feedback",
+            "message": "",
+        }
 
     return run
+
+
+def _present_node(state: PlanState) -> dict:
+    # Runs again from the top when resumed, so nothing before interrupt() has side effects.
+    reply = interrupt({"cards": state["cards"], "message": state["message"]})
+    return {"reply": reply}
+
+
+def _revise_node(llm: ChatModel, provider: TextToSqlProvider, warehouse):
+    def run(state: PlanState) -> dict:
+        return revise(state, Reply.model_validate(state["reply"]), llm, provider, warehouse)
+
+    return run
+
+
+def _after_revise(state: PlanState) -> str:
+    return "present" if state["status"] == "awaiting_feedback" else END
 
 
 def build_plan_graph(
@@ -101,8 +140,12 @@ def build_plan_graph(
     g.add_edge("evidence_branch", "evidence_join")
     g.add_node("sizing", _sizing_node(warehouse))
     g.add_edge("evidence_join", "sizing")
-    g.add_edge("sizing", END)
-    return g.compile()
+    g.add_node("present", _present_node)
+    g.add_node("revise", _revise_node(llm, provider, warehouse))
+    g.add_edge("sizing", "present")
+    g.add_edge("present", "revise")
+    g.add_conditional_edges("revise", _after_revise, ["present", END])
+    return g.compile(checkpointer=InMemorySaver())
 
 
 def run_plan(
@@ -112,5 +155,42 @@ def run_plan(
     warehouse: duckdb.DuckDBPyConnection,
     max_concurrency: int = EVIDENCE_MAX_CONCURRENCY,
 ) -> PlanState:
-    graph = build_plan_graph(llm, provider, warehouse)
-    return graph.invoke({"brief": brief}, config={"max_concurrency": max_concurrency})
+    """Run to the first pause and return the state the marketer would see."""
+    return PlanSession(llm, provider, warehouse, max_concurrency).start(brief)
+
+
+_threads = itertools.count(1)
+
+
+class PlanSession:
+    """One marketer's plan: `start` with a brief, then `send` replies until it ends."""
+
+    def __init__(
+        self,
+        llm: ChatModel,
+        provider: TextToSqlProvider,
+        warehouse: duckdb.DuckDBPyConnection,
+        max_concurrency: int = EVIDENCE_MAX_CONCURRENCY,
+    ):
+        self.graph = build_plan_graph(llm, provider, warehouse)
+        self.config: dict[str, Any] = {
+            "configurable": {"thread_id": f"plan-{next(_threads)}"},
+            "max_concurrency": max_concurrency,
+        }
+        self.history: list[PlanState] = []
+
+    @property
+    def waiting(self) -> bool:
+        return bool(self.graph.get_state(self.config).next)
+
+    def _run(self, payload) -> PlanState:
+        self.graph.invoke(payload, config=self.config)
+        state: PlanState = self.graph.get_state(self.config).values
+        self.history.append(state)
+        return state
+
+    def start(self, brief: Brief) -> PlanState:
+        return self._run({"brief": brief})
+
+    def send(self, reply: dict) -> PlanState:
+        return self._run(Command(resume=reply))

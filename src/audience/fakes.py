@@ -55,6 +55,22 @@ def _negotiation(context: dict) -> dict:
     return {"answers": [{"id": q, "value": known[q][0], "basis": known[q][1]} for q in questions]}
 
 
+_ACTIONS = ("bought", "viewed", "added to cart", "registered")
+
+
+def _adjust(context: dict) -> dict:
+    """Change only what the request names: action, product lines, window."""
+    idea, request = context["idea"], context["request"].lower()
+    t = dict(idea["targeting"])
+    if found := re.search(r"last (\d+) days", request):
+        t["window_days"] = int(found.group(1))
+    if action := next((a for a in _ACTIONS if a in request), None):
+        t["action"] = action
+    if products := [p for p in synthetic.PRODUCT_LINES if p in request]:
+        t["product_lines"] = products
+    return {"label": f"{idea['label']} ({context['request']})", "targeting": t}
+
+
 def fake_responder(prompt: str, schema: type) -> dict:
     if schema.__name__ == "Brief":
         return _brief(prompt.split("Brief:", 1)[1])
@@ -62,4 +78,6 @@ def fake_responder(prompt: str, schema: type) -> dict:
         return _source_ideas(json.loads(prompt.split("Brief JSON:", 1)[1]))
     if schema.__name__ == "NegotiationReply":
         return _negotiation(json.loads(prompt.split("Context JSON:", 1)[1]))
+    if schema.__name__ == "AdjustedIdea":
+        return _adjust(json.loads(prompt.split("Context JSON:", 1)[1]))
     raise ValueError(f"fake LLM has no answer for {schema.__name__}")
