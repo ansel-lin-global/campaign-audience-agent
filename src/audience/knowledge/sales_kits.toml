@@ -1,0 +1,17 @@
+# Who each product's sales kit says to target. Edit this file, not code.
+
+[monitor]
+ideas = [
+  { label = "Laptop owners who registered their device", action = "registered", product_lines = ["laptop"], window_days = 365 },
+  { label = "Shoppers comparing monitors", action = "viewed", product_lines = ["monitor"], window_days = 90 },
+]
+
+[laptop]
+ideas = [
+  { label = "Recent headset and keyboard buyers", action = "bought", product_lines = ["headset", "keyboard"], window_days = 180 },
+]
+
+[headset]
+ideas = [
+  { label = "Laptop buyers in the last quarter", action = "bought", product_lines = ["laptop"], window_days = 90 },
+]

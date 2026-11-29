@@ -1,0 +1,25 @@
+# Takeaways from each market's business review. Edit this file, not code.
+
+[US]
+note = "Router upgrades sold best to members who bought a laptop in the past year."
+ideas = [
+  { label = "Laptop buyers in the past year", action = "bought", product_lines = ["laptop"], window_days = 365 },
+]
+
+[DE]
+note = "Monitor and keyboard bundles converted well among existing laptop owners."
+ideas = [
+  { label = "Existing laptop owners", action = "bought", product_lines = ["laptop"], window_days = 365 },
+]
+
+[JP]
+note = "Cart abandonment on peripherals is high; reminders recovered a share of it."
+ideas = [
+  { label = "Abandoned peripheral carts", action = "added to cart", product_lines = ["headset", "keyboard", "monitor"], window_days = 30 },
+]
+
+[TW]
+note = "Headset buyers often return for a keyboard within six months."
+ideas = [
+  { label = "Headset buyers this half", action = "bought", product_lines = ["headset"], window_days = 180 },
+]

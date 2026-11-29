@@ -9,6 +9,7 @@ authors = [{ name = "Ansel" }]
 
 dependencies = [
     "duckdb>=1.1",
+    "langgraph>=1.2.24",
     "numpy>=1.26",
     "pandas>=2.2",
     "pydantic>=2.9",
