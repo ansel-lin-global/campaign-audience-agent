@@ -49,6 +49,11 @@ did not want.
   browsers" was adjusted to the last 30 days and still showed `[llm, behavior,
   sales_kit]`, although none of them proposed a 30-day audience. The card now also
   shows "adjusted by the marketer" with the request.
+- **The checkpointer read back unregistered types.** Resuming a plan logged a LangGraph
+  warning for every pydantic model in the state ("will be blocked in a future
+  version"). It went to the log, so tests passed. The types are now registered
+  explicitly (`_CHECKPOINT_TYPES`), the demo runs with `LANGGRAPH_STRICT_MSGPACK=true`,
+  and `test_checkpointed_types_are_registered` fails without the fix.
 
 ## Evidence
 - `test_swapped_out_ideas_never_reappear_in_the_same_plan` (three swaps in a row, cards

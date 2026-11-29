@@ -135,3 +135,14 @@ def test_resuming_does_not_rerun_sources_or_evidence(con, fake_llm):
     session.send({"action": "want_other", "idea": fps(session.history[-1])[0]})
     session.send({"action": "accept"})
     assert (len(fake_llm.calls), len(agent.tasks)) == (llm_calls, tasks)
+
+
+def test_checkpointed_types_are_registered(con, fake_llm, caplog):
+    # Found while testing: LangGraph logs (and will later block) unregistered types it
+    # reads back from a checkpoint.
+    session = PlanSession(fake_llm, MockTextToSql(con), con)
+    session.start(BRIEF)
+    session.send(
+        {"action": "adjust", "idea": fps(session.history[-1])[0], "instruction": "last 60 days"}
+    )
+    assert "unregistered type" not in caplog.text

@@ -12,19 +12,33 @@ from typing import Annotated, Any, TypedDict
 
 import duckdb
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, Send, interrupt
 
 from audience.brief import Brief
-from audience.evidence import Evidence, fetch_evidence
-from audience.hypothesis import Hypothesis, fingerprint, join, missing_required
+from audience.evidence import Condition, Evidence, fetch_evidence
+from audience.hypothesis import Hypothesis, Targeting, fingerprint, join, missing_required
 from audience.llm import ChatModel
-from audience.refine import Card, Reply, build_cards, revise
-from audience.sizing import Sizing, size
+from audience.refine import Adjustment, Card, Reply, build_cards, revise
+from audience.sizing import MarketSize, Sizing, size
 from audience.sources import SOURCES, Source
 from audience.text_to_sql import TextToSqlProvider
 
 EVIDENCE_MAX_CONCURRENCY = 5
+
+# Types the checkpointer may read back; anything else is refused by LangGraph.
+_CHECKPOINT_TYPES = [
+    Brief,
+    Hypothesis,
+    Targeting,
+    Evidence,
+    Condition,
+    Sizing,
+    MarketSize,
+    Card,
+    Adjustment,
+]
 
 
 class PlanState(TypedDict, total=False):
@@ -145,7 +159,10 @@ def build_plan_graph(
     g.add_edge("sizing", "present")
     g.add_edge("present", "revise")
     g.add_conditional_edges("revise", _after_revise, ["present", END])
-    return g.compile(checkpointer=InMemorySaver())
+    serde = JsonPlusSerializer(
+        allowed_msgpack_modules=[(t.__module__, t.__name__) for t in _CHECKPOINT_TYPES]
+    )
+    return g.compile(checkpointer=InMemorySaver(serde=serde))
 
 
 def run_plan(
