@@ -1,7 +1,7 @@
 [project]
 name = "audience"
-version = "0.1.0.dev0"
-description = "An agent that turns a marketer's free-text campaign brief into sized, sendable audience ideas"
+version = "0.1.0"
+description = "An agent that turns a marketer's free-text campaign brief into sized, sendable audience ideas, refined in conversation"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }

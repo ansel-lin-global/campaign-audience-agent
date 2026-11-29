@@ -60,7 +60,7 @@ F1 of `share of reachable base < cutoff` against the criterion:
 | 4.0% | 0.76 | 0.80 | 0.94 | 0.90 | 0.98 | 0.89 |
 | 5.0% | 0.70 | 0.76 | 0.90 | 0.92 | 0.93 | 0.86 |
 
-Initial hard gate (raw share of all members in the market outside 1%-90%): discards 266 of 1320 sized ideas.
+Initial hard gate (raw share of all members in the market outside 1%-75%): discards 266 of 1320 sized ideas.
 At a 1% cutoff, raw vs reachable denominators: 266 vs 262 ideas labelled small; 16 ideas get a different label.
 Largest reachable share of any idea: 23.4%
 
@@ -76,7 +76,7 @@ How to read it:
 - This is not proof that 50 is the right number; the count rule matches the criterion
   by construction. What the backtest shows is that a share rule cannot stand in for a
   count rule across markets of different size.
-- **The initial gate** (raw share outside 1%–90%, illustrative values) would have
+- **The initial gate** (raw share outside 1%–75%, illustrative values) would have
   discarded about a fifth of the sized ideas.
 
 ## Consequences
