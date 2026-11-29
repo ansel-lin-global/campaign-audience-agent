@@ -28,4 +28,6 @@ jobs:
       - run: uv run pytest
 
       - name: Short demo runs without cloud credentials
+        env:
+          LANGGRAPH_STRICT_MSGPACK: "true"
         run: uv run python -m audience.demo --members 2000
