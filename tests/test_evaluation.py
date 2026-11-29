@@ -17,7 +17,7 @@ from audience.evaluation import (
 from audience.graph import PlanSession
 from audience.hypothesis import fingerprint
 from audience.text_to_sql import MockTextToSql
-from tests import initial_design
+from tests import failure_modes
 
 BRIEF_TEXT = "Launch our new monitor in DE and JP"
 BRIEF = Brief(markets=["DE", "JP"], product_line="monitor", campaign_type="launch")
@@ -53,9 +53,9 @@ def test_noise_is_filtered_not_rescored():
     assert to_label(Feedback(card="fp", check="rubric", thumbs_up=True, notes="")) is True
 
 
-def test_initial_design_lets_the_curator_override_the_marketer():
+def test_curator_rescoring_overrides_the_marketer():
     fb = Feedback(card="fp", check="rubric", thumbs_up=False, notes="Too broad for a launch")
-    assert initial_design.curator_rescore(fb, curator_opinion=True) != to_label(fb)
+    assert failure_modes.curator_rescore(fb, curator_opinion=True) != to_label(fb)
 
 
 def test_faithfulness_is_not_labelled_by_marketers():

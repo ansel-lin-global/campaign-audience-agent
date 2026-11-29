@@ -85,8 +85,8 @@ def main() -> None:
     all_pts = [p for m in markets for p in points[m]]
     gate = sum(not (0.01 <= p[2] / p[3] <= 0.75) for p in all_pts)
     print(
-        f"\nInitial hard gate (raw share of all members in the market outside 1%-75%): "
-        f"discards {gate} of {len(all_pts)} sized ideas."
+        f"\nA hard gate (raw share of all members in the market outside 1%-75%) "
+        f"would discard {gate} of {len(all_pts)} sized ideas."
     )
     raw_small = sum(p[2] / p[3] < 0.01 for p in all_pts)
     reach_small = sum(p[0] / p[1] < 0.01 for p in all_pts)

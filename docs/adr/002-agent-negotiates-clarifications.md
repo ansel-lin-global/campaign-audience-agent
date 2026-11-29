@@ -7,19 +7,20 @@ Every audience idea is sized by a separate text-to-SQL agent. A request is a tas
 agent may answer with a number, ask a clarifying question ("which date range?", "what
 counts as high-value?"), or answer with a per-segment breakdown instead of one total.
 
-The initial design forwarded clarifying questions to the marketer. Marketers usually
-could not answer them (they are about data definitions, not the campaign), and a plan
-with several ideas could stall on several questions at once.
+Forwarding those questions to the marketer does not work. They are about data
+definitions, not the campaign, so the marketer usually cannot answer them, and a plan
+with several ideas would stall on several questions at once.
 
-Once the agent started answering for itself, two bugs showed up:
+Answering on the marketer's behalf has its own traps:
 
-1. **A breakdown was summed into an audience size.** Asked about two product lines, the
-   text-to-SQL agent replied with one count per line. Adding them double-counts members
-   who bought both, so the audience looked larger than it was.
-2. **Answering an undefined term overwrote settled values.** The text-to-SQL agent asks
-   one question per round. Keeping only the latest round's answers dropped the window
-   settled in the round before, so the conditions shown next to the number were
-   incomplete.
+1. **A breakdown is not an audience size.** Asked about two product lines, the
+   text-to-SQL agent may reply with one count per line. Adding them double-counts
+   members who bought both.
+2. **Answers arrive one round at a time.** If each round's answers replace the last
+   ones, a value settled earlier (the window) disappears from the conditions shown next
+   to the number.
+3. **The LLM must not widen the brief.** An answer that adds a market the marketer did
+   not ask for changes the campaign.
 
 ## Decision
 1. **The agent negotiates; the marketer sees outcomes.** One structured LLM call per
@@ -44,29 +45,25 @@ Once the agent started answering for itself, two bugs showed up:
 ## Consequences
 - The marketer is never asked a data-definition question. The cost is that the agent
   can choose a definition the marketer would not have chosen; showing each condition
-  with its basis is the mitigation, and the marketer can adjust the idea (#5).
-- `unretrieved` is a normal outcome, not a failure: the card says why there is no number
-  instead of showing a wrong one.
+  with its basis is the mitigation, and the marketer can adjust the idea (ADR 004).
+- `unretrieved` is a normal outcome, not a failure: the card says why there is no
+  number instead of showing a wrong one.
 - `max_concurrency` caps every node in the graph, not only the evidence fan-out. With
   five sources and a cap of five, the effect on the source step is nil; a lower cap
   would also slow down the sources.
-
-## Found while testing
-- **A shared DuckDB connection is not thread-safe.** Running the demo after adding the
-  fan-out showed two ideas as `error` (`'NoneType' object is not subscriptable`). The
-  unit tests passed because each called the agent from one thread, and the error was
-  correctly contained to its branch, so nothing crashed. The parallel branches shared
-  one connection, which serves one call at a time. Fix: one cursor per request.
-  `test_parallel_branches_can_share_one_agent` runs the full plan five times and fails
-  without the fix.
+- Parallel branches share one text-to-SQL client. A DuckDB connection serves one call
+  at a time, so the local agent opens a cursor per request; any real client needs the
+  same property.
 
 ## Evidence
-- `test_breakdown_is_reasked_as_one_distinct_total`: the initial sum is larger than the
-  distinct total on the same data.
+- `test_breakdown_is_reasked_as_one_distinct_total`: summing the breakdown gives more
+  than the distinct total on the same data.
 - `test_breakdown_twice_is_unretrieved_never_summed`
 - `test_answering_an_undefined_term_keeps_the_settled_window` and
-  `test_initial_settle_drops_the_window`
+  `test_keeping_only_the_latest_round_drops_the_window`
 - `test_negotiator_never_adds_a_market_outside_the_brief`,
   `test_negotiator_drops_answers_to_questions_not_asked_this_round`
 - `test_fan_out_respects_the_concurrency_cap`; measured peak concurrency equals the cap
   for caps of 1, 2 and 5.
+- `test_parallel_branches_can_share_one_agent`: the full plan, five times in a row,
+  with no branch errors.

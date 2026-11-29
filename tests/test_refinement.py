@@ -6,7 +6,7 @@ from audience.graph import PlanSession, run_plan
 from audience.hypothesis import fingerprint
 from audience.refine import MAX_REVISIONS, SHOW_MAX
 from audience.text_to_sql import MockTextToSql
-from tests import initial_design
+from tests import failure_modes
 
 BRIEF = Brief(markets=["DE", "JP"], product_line="monitor", campaign_type="launch")
 
@@ -63,10 +63,10 @@ def test_swapped_out_ideas_never_reappear_in_the_same_plan(session):
         assert not set(gone) & {fingerprint(c.idea) for c in state["reserve"]}
 
 
-def test_initial_design_brings_a_swapped_out_idea_back(session, con, fake_llm):
+def test_rerunning_the_plan_brings_a_swapped_out_idea_back(session, con, fake_llm):
     first = session.start(BRIEF)
     gone = fps(first)[2]
-    again = initial_design.run_again(run_plan, BRIEF, fake_llm, MockTextToSql(con), con)
+    again = failure_modes.run_again(run_plan, BRIEF, fake_llm, MockTextToSql(con), con)
     assert gone in [fingerprint(h) for h in again["ideas"]]
 
 
@@ -138,8 +138,8 @@ def test_resuming_does_not_rerun_sources_or_evidence(con, fake_llm):
 
 
 def test_checkpointed_types_are_registered(con, fake_llm, caplog):
-    # Found while testing: LangGraph logs (and will later block) unregistered types it
-    # reads back from a checkpoint.
+    # LangGraph logs (and will later block) unregistered types it reads back from a
+    # checkpoint.
     session = PlanSession(fake_llm, MockTextToSql(con), con)
     session.start(BRIEF)
     session.send(
@@ -149,8 +149,8 @@ def test_checkpointed_types_are_registered(con, fake_llm, caplog):
 
 
 def test_an_adjustment_that_changes_nothing_is_reported_not_applied(session):
-    # Found by the eval: the card was relabelled and the agent said "Adjusted" although
-    # the audience itself had not changed.
+    # Relabelling the card and replying "Adjusted" would tell the marketer something
+    # happened when the audience is the same.
     first = session.start(BRIEF)
     target = fps(first)[0]
     state = session.send(

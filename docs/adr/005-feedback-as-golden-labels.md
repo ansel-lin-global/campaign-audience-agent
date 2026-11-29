@@ -3,14 +3,14 @@
 **Status:** Accepted
 
 ## Context
-Plan quality needs a measurement. Two shortcuts were on the table:
+Plan quality needs a measurement, and two common shortcuts each fail in their own way:
 
-1. **Curator re-scoring.** The initial plan had a curator (a developer or PM) re-judge
-   each piece of marketer feedback before it could become a label. That is slow, and
-   it replaces the marketer's opinion with someone else's on the questions the
-   marketer is best placed to answer ("is this a sensible audience for my campaign?").
-2. **Switching to an LLM judge straight away.** Cheap, but without evidence that it
-   agrees with people it only hides the problem.
+1. **Curator re-scoring.** Having a curator (a developer or PM) re-judge each piece of
+   marketer feedback before it becomes a label is slow, and it replaces the marketer's
+   opinion with someone else's on the questions the marketer is best placed to answer
+   ("is this a sensible audience for my campaign?").
+2. **An LLM judge from day one.** Cheap, but without evidence that it agrees with
+   people it only hides the problem.
 
 ## Decision
 1. **The marketer's thumbs up/down is the label, as given.** Rules filter out obvious
@@ -35,9 +35,8 @@ Plan quality needs a measurement. Two shortcuts were on the table:
    graduates on its own: a good rubric judge says nothing about a fidelity judge.
 6. **Kappa, not raw agreement.** When feedback is imbalanced (say, nine thumbs up in
    ten), a judge that always says "pass" scores high raw agreement while knowing
-   nothing.
-   Kappa corrects for chance; when both sides are constant it is undefined and the
-   check stays in shadow mode.
+   nothing. Kappa corrects for chance. When both sides are constant it is undefined,
+   reported as n/a rather than 0, and the check stays in shadow mode.
 
 The thresholds (30 labels, kappa 0.6, a common reading of "substantial agreement")
 are set in advance, not tuned on this data.
@@ -65,8 +64,9 @@ How to read it:
   judge only checks size, not relevance, and 10% of labels are flipped, so agreement is
   well short of perfect, but above the bar.
 - **instruction_fidelity stays in shadow mode, and the run says why:** all 25 labels
-  are thumbs up. Every remaining adjustment did change the audience, and in this draw
-  the 10% flip landed on none of them (about a 7% chance). The lenient judge passes
+  are thumbs up. Adjustments that would change nothing are refused before they reach
+  a card (ADR 004), so every labelled adjustment changed the audience, and in this
+  draw the 10% flip landed on none of them (about a 7% chance). The lenient judge passes
   everything, so agreement is perfect and meaningless; kappa is undefined. The check
   cannot graduate until the label set contains adjustments that went wrong.
 - **faithfulness stays in shadow mode** on 12 curator labels, below the minimum.
@@ -82,13 +82,13 @@ How to read it:
   prompts or the model change. Re-run the shadow comparison on new labels before
   trusting an old graduation.
 
-## Found while testing
-- **An adjustment that changed nothing was reported as applied.** The eval's fidelity
-  run included "make it more premium", which the adjuster cannot act on. The audience
-  stayed the same, but the card was relabelled and the agent said "Adjusted". Such an
-  adjustment is now refused with "could not apply" (ADR 004's loop,
-  `test_an_adjustment_that_changes_nothing_is_reported_not_applied`). That removed
-  the fidelity set's only systematic thumbs-down, which is why it now has no negative
-  labels.
-- **Undefined kappa was reported as 0.00**, which reads as "no agreement" when the
-  truth is "cannot tell". It is now reported as n/a.
+## Evidence
+- `test_marketer_feedback_is_the_label_as_given`, `test_noise_is_filtered_not_rescored`
+  and `test_curator_rescoring_overrides_the_marketer`.
+- `test_rubric_input_holds_only_the_brief_and_the_card_view` and
+  `test_fidelity_input_holds_the_request_and_both_views`: no SQL, fingerprint or
+  targeting internals reach a judge.
+- `test_a_constant_judge_with_high_raw_agreement_stays_in_shadow`,
+  `test_kappa_is_undefined_when_both_sides_are_constant`,
+  `test_too_few_labels_stays_in_shadow_even_with_perfect_agreement`,
+  `test_a_good_judge_with_enough_labels_graduates`.
