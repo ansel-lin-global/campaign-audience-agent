@@ -57,3 +57,12 @@ def size_gate(matched: int, all_members: int) -> bool:
     the gate; anything outside was discarded and the run replanned."""
     share = matched / all_members
     return GATE_SMALL <= share <= GATE_LARGE
+
+
+# --- refinement: the initial design ran once, start to finish ------------------------
+
+
+def run_again(run_plan, brief, llm, provider, warehouse):
+    """With no refinement loop, the only way to get a different idea was to run the
+    whole plan again, which proposes the same ideas."""
+    return run_plan(brief, llm, provider, warehouse=warehouse)

@@ -11,3 +11,6 @@ def test_demo_runs_offline(capsys, monkeypatch):
     assert "Product line: monitor" in out
     assert "reachable" in out
     assert "small" in out or "healthy" in out
+    assert "Marketer> want other card 3" in out
+    assert "adjusted by the marketer: 'only the last 30 days'" in out
+    assert out.rstrip().endswith("Agent> Accepted.")
