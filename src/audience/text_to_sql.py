@@ -125,17 +125,20 @@ class MockTextToSql:
                     f"m.member_id in (select member_id from orders where amount >= {amount})"
                 )
             return (
-                f"select count(distinct m.member_id) from members m "
+                f"select distinct m.member_id from members m "
                 f"join {table} t using (member_id) where " + " and ".join(where)
             )
+
+        def count(sql: str) -> int:
+            return cur.execute(f"select count(*) from ({sql})").fetchone()[0]
 
         # Evidence branches run in parallel threads; a DuckDB connection serves one call
         # at a time, so every request gets its own cursor.
         cur = self.con.cursor()
         wants_total = "distinct total" in q and not self.always_breakdown
         if len(products) > 1 and not wants_total:
-            rows = {p: cur.execute(sql_for([p])).fetchone()[0] for p in products}
+            rows = {p: count(sql_for([p])) for p in products}
             return Reply(task_id=task_id, kind="breakdown", rows=rows)
 
         sql = sql_for(products)
-        return Reply(task_id=task_id, kind="count", count=cur.execute(sql).fetchone()[0], sql=sql)
+        return Reply(task_id=task_id, kind="count", count=count(sql), sql=sql)

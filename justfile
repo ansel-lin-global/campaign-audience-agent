@@ -28,3 +28,7 @@ hooks:
 [positional-arguments]
 demo *args:
     uv run python -m audience.demo "$@"
+
+# Re-run the size-tier backtest behind ADR 003 (~10 s)
+backtest:
+    uv run python scripts/backtest_size_tier.py

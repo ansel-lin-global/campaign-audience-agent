@@ -9,4 +9,5 @@ def test_demo_runs_offline(capsys, monkeypatch):
     out = capsys.readouterr().out
     assert "Markets: DE, JP" in out
     assert "Product line: monitor" in out
-    assert "members" in out
+    assert "reachable" in out
+    assert "small" in out or "healthy" in out

@@ -32,7 +32,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Product line: {brief.product_line}")
     print(f"Campaign type: {brief.campaign_type}")
 
-    out = run_plan(brief, llm, agent)
+    out = run_plan(brief, llm, agent, warehouse=agent.con)
     print("\nSources:")
     for run in out["source_runs"]:
         print(f"  {run['source']:<13} {run['status']:<8} {run['ideas']} ideas")
@@ -40,13 +40,18 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Missing required source: {', '.join(out['missing_required'])}")
 
     print(f"\nAudience ideas ({len(out['ideas'])} after removing duplicates):")
-    for h, ev in zip(out["ideas"], out["evidence"], strict=True):
-        size = f"{ev.count:>6,} members" if ev.count is not None else f"{ev.status:>14}"
-        print(f"  {size}  {h.label}  [{', '.join(h.sources)}]")
+    print("  reachable  (matched)  tier by market")
+    for h, ev, sz in zip(out["ideas"], out["evidence"], out["sizing"], strict=True):
+        if sz:
+            tiers = ", ".join(f"{m.market} {m.tier}" for m in sz.markets)
+            print(f"  {sz.reachable:>9,}  ({sz.matched:>7,})  {tiers}")
+        else:
+            print(f"  {ev.status:>9}")
+        print(f"  {'':>20}  {h.label}  [{', '.join(h.sources)}]")
         for c in ev.conditions:
-            print(f"  {'':>14}  negotiated {c.id} = {c.value} ({c.basis})")
+            print(f"  {'':>20}  negotiated {c.id} = {c.value} ({c.basis})")
         if ev.reason:
-            print(f"  {'':>14}  {ev.reason}")
+            print(f"  {'':>20}  {ev.reason}")
 
 
 if __name__ == "__main__":

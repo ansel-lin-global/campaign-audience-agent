@@ -131,7 +131,7 @@ def agent():
 
 
 def test_graph_runs_all_sources_in_parallel_and_joins(fake_llm, agent):
-    out = run_plan(LAUNCH, fake_llm, agent)
+    out = run_plan(LAUNCH, fake_llm, agent, warehouse=agent.con)
     runs = {r["source"]: r["status"] for r in out["source_runs"]}
     assert set(runs) == set(SOURCES)
     assert out["missing_required"] == []
@@ -142,6 +142,6 @@ def test_graph_runs_all_sources_in_parallel_and_joins(fake_llm, agent):
 
 def test_graph_reports_a_required_source_that_produced_nothing(fake_llm, agent):
     brief = Brief(markets=["US"], product_line="router", campaign_type="launch")  # no kit
-    out = run_plan(brief, fake_llm, agent)
+    out = run_plan(brief, fake_llm, agent, warehouse=agent.con)
     assert out["missing_required"] == ["sales_kit"]
     assert {r["source"]: r["status"] for r in out["source_runs"]}["sales_kit"] == "skipped"
