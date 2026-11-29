@@ -26,3 +26,21 @@ def blended_ideas(brief: Brief, llm: ChatModel) -> list[BlendedIdea]:
         f"business review notes.\nBrief: {brief.model_dump_json()}"
     )
     return llm.structured(prompt, BlendedIdeas).ideas
+
+
+# --- evidence: the initial design's handling of text-to-SQL replies ---------------
+
+
+def forward_to_marketer(reply) -> str:
+    """The initial design passed clarifying questions straight to the marketer."""
+    return "Please answer: " + " / ".join(q.text for q in reply.questions)
+
+
+def sum_breakdown(reply) -> int:
+    """The first negotiator read a per-segment breakdown as the audience size."""
+    return sum(reply.rows.values())
+
+
+def settle(settled: dict, new_answers: dict) -> dict:
+    """The first negotiator kept only the latest round's answers."""
+    return dict(new_answers)

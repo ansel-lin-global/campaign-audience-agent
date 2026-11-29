@@ -19,7 +19,8 @@ REQUIRED_SOURCES: dict[str, list[str]] = {
 class Targeting(BaseModel):
     action: Action
     product_lines: list[str]
-    window_days: int
+    window_days: int | None = None  # None: left for the text-to-SQL agent to ask about
+    qualifier: str | None = None  # e.g. "high-value"; the text-to-SQL agent may ask what it means
 
 
 class Hypothesis(BaseModel):
@@ -28,7 +29,9 @@ class Hypothesis(BaseModel):
     sources: list[str]
 
 
-def _window_bucket(days: int) -> str:
+def _window_bucket(days: int | None) -> str:
+    if days is None:
+        return "any"
     if days <= 30:
         return "recent"
     if days <= 180:
@@ -43,7 +46,8 @@ def fingerprint(h: Hypothesis) -> str:
     are not. Labels are ignored on purpose.
     """
     t = h.targeting
-    key = "|".join([t.action, ",".join(sorted(t.product_lines)), _window_bucket(t.window_days)])
+    parts = [t.action, ",".join(sorted(t.product_lines)), _window_bucket(t.window_days)]
+    key = "|".join(parts + [t.qualifier or ""])
     return hashlib.sha1(key.encode()).hexdigest()[:12]
 
 
