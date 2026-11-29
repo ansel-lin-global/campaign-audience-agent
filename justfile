@@ -32,3 +32,7 @@ demo *args:
 # Re-run the size-tier backtest behind ADR 003 (~10 s)
 backtest:
     uv run python scripts/backtest_size_tier.py
+
+# Run the eval on a synthetic labelled set (ADR 005)
+eval:
+    uv run python scripts/run_eval.py

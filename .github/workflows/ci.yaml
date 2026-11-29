@@ -31,3 +31,6 @@ jobs:
         env:
           LANGGRAPH_STRICT_MSGPACK: "true"
         run: uv run python -m audience.demo --members 2000
+
+      - name: Eval runs on the synthetic labelled set
+        run: uv run python scripts/run_eval.py

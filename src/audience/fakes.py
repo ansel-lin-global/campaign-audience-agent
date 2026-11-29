@@ -71,6 +71,26 @@ def _adjust(context: dict) -> dict:
     return {"label": f"{idea['label']} ({context['request']})", "targeting": t}
 
 
+def _judge(check: str, payload: dict) -> dict:
+    """Simple, imperfect judges, on purpose: the eval has to tell good from bad."""
+    if check == "rubric":
+        card = payload["card"]
+        ok = card["status"] == "retrieved" and any(t != "small" for t in card["tiers"].values())
+        return {"passed": ok, "reason": "reachable in at least one market" if ok else "too small"}
+    if check == "instruction_fidelity":
+        # Lenient: any visible change counts as following the request.
+        ok = payload["before"]["label"] != payload["after"]["label"]
+        return {"passed": ok, "reason": "the card changed" if ok else "nothing changed"}
+    if check == "faithfulness":
+        card, ev = payload["card"], payload["evidence"]
+        ok = card["matched"] is None or card["matched"] <= (ev["count"] or 0)
+        return {
+            "passed": ok,
+            "reason": "numbers fit the evidence" if ok else "card exceeds evidence",
+        }
+    raise ValueError(f"unknown check {check}")
+
+
 def fake_responder(prompt: str, schema: type) -> dict:
     if schema.__name__ == "Brief":
         return _brief(prompt.split("Brief:", 1)[1])
@@ -78,6 +98,9 @@ def fake_responder(prompt: str, schema: type) -> dict:
         return _source_ideas(json.loads(prompt.split("Brief JSON:", 1)[1]))
     if schema.__name__ == "NegotiationReply":
         return _negotiation(json.loads(prompt.split("Context JSON:", 1)[1]))
+    if schema.__name__ == "JudgeVerdict":
+        check = re.search(r"^Check: (\w+)$", prompt, re.MULTILINE).group(1)
+        return _judge(check, json.loads(prompt.split("Input JSON:", 1)[1]))
     if schema.__name__ == "AdjustedIdea":
         return _adjust(json.loads(prompt.split("Context JSON:", 1)[1]))
     raise ValueError(f"fake LLM has no answer for {schema.__name__}")
