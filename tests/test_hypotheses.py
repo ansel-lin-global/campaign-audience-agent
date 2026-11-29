@@ -7,7 +7,7 @@ from audience.hypothesis import Hypothesis, Targeting, fingerprint, join, missin
 from audience.llm import FakeChatModel
 from audience.sources import SOURCES
 from audience.text_to_sql import MockTextToSql
-from tests.initial_design import blended_ideas
+from tests.failure_modes import blended_ideas
 
 LAUNCH = Brief(markets=["DE", "JP"], product_line="monitor", campaign_type="launch")
 
@@ -61,7 +61,7 @@ def test_launch_requires_the_sales_kit_source():
     assert missing_required(ideas, LAUNCH) == []
 
 
-def test_initial_design_cannot_meet_the_launch_rule():
+def test_blended_call_cannot_meet_the_launch_rule():
     # Even when the blended call returns a sales-kit-style idea, nothing says where it
     # came from, so the rule cannot be checked; it fails closed.
     llm = FakeChatModel(
@@ -85,7 +85,7 @@ def test_initial_design_cannot_meet_the_launch_rule():
     assert missing_required(blended, LAUNCH) == ["sales_kit"]
 
 
-def test_initial_design_returns_duplicates():
+def test_blended_call_returns_duplicates():
     t = {"action": "viewed", "product_lines": ["monitor"], "window_days": 90}
     llm = FakeChatModel(
         lambda p, s: {

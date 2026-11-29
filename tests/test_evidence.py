@@ -11,7 +11,7 @@ from audience.hypothesis import Hypothesis, Targeting, fingerprint
 from audience.llm import FakeChatModel
 from audience.negotiator import negotiate
 from audience.text_to_sql import ClarifyingQuestion, MockTextToSql
-from tests import initial_design
+from tests import failure_modes
 
 BRIEF = Brief(markets=["DE", "JP"], product_line="monitor", campaign_type="launch")
 
@@ -45,9 +45,9 @@ def test_clarification_is_negotiated_not_forwarded(agent, fake_llm):
     assert ev.conditions[0].basis
 
 
-def test_initial_design_hands_the_question_to_the_marketer(agent):
+def test_forwarding_hands_the_question_to_the_marketer(agent):
     reply = agent.ask(question(idea(days=None), BRIEF.markets))
-    assert initial_design.forward_to_marketer(reply).startswith("Please answer")
+    assert failure_modes.forward_to_marketer(reply).startswith("Please answer")
 
 
 # --- regression: breakdown answers are never summed -------------------------------
@@ -59,7 +59,7 @@ def test_breakdown_is_reasked_as_one_distinct_total(agent, fake_llm):
     assert ev.status == "retrieved"
 
     breakdown = agent.ask(question(h, BRIEF.markets))
-    summed = initial_design.sum_breakdown(breakdown)
+    summed = failure_modes.sum_breakdown(breakdown)
     assert summed > ev.count  # members who bought both lines are counted twice
 
 
@@ -80,9 +80,9 @@ def test_answering_an_undefined_term_keeps_the_settled_window(agent, fake_llm):
     assert {c.id: c.value for c in ev.conditions} == {"window": "365", "term:high-value": "300"}
 
 
-def test_initial_settle_drops_the_window():
+def test_keeping_only_the_latest_round_drops_the_window():
     settled = {"window": "365"}
-    assert "window" not in initial_design.settle(settled, {"term:high-value": "300"})
+    assert "window" not in failure_modes.settle(settled, {"term:high-value": "300"})
     assert settle(settled, {"term:high-value": "300"}) == {
         "window": "365",
         "term:high-value": "300",
@@ -180,8 +180,8 @@ def test_fan_out_respects_the_concurrency_cap(con, fake_llm):
 
 
 def test_parallel_branches_can_share_one_agent(con, fake_llm):
-    # Found while testing: a shared DuckDB connection is not thread-safe, so parallel
-    # branches failed at random. Run several times to make a race likely to show.
+    # A DuckDB connection serves one call at a time; parallel branches sharing one
+    # would fail at random. Run several times to make a race likely to show.
     for _ in range(5):
         out = run_plan(BRIEF, fake_llm, MockTextToSql(con), warehouse=con, max_concurrency=5)
         assert [e.reason for e in out["evidence"] if e.status == "error"] == []

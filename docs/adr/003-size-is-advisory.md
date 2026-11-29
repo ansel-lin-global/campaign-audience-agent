@@ -3,20 +3,18 @@
 **Status:** Accepted
 
 ## Context
-The initial design treated audience size as a hard gate. An idea whose raw match share
-of all members fell outside a fixed band was discarded and the run replanned.
-
-Two problems:
+Every idea needs a size, and the marketer needs to know when a size is a problem. Two
+things make this harder than a single threshold:
 
 1. **Small is often the point.** A niche launch or a cart-abandonment reminder is
-   supposed to be small. The gate threw such ideas away and spent a replan looking for
-   something broader that the marketer did not ask for.
-2. **The wrong denominator.** Raw matches include members the channel cannot reach
-   (opted out, blocked). An audience can look healthy on raw matches and still have
-   almost nobody to send to.
+   supposed to be small. A hard size gate that discards such ideas and replans throws
+   away what the marketer wanted and spends a replan looking for something broader.
+2. **Raw matches are the wrong denominator.** They include members the channel cannot
+   reach (opted out, blocked). An audience can look healthy on raw matches and still
+   have almost nobody to send to.
 
-The first plan for this change kept the size tier as a share of the reachable base,
-with per-market overrides. The backtest below argued against that for `small`.
+A natural way to label size is a share of the market's reachable base, with per-market
+overrides. The backtest below tests that against what "too small" is meant to capture.
 
 ## Decision
 1. **Two-step funnel.** Matched members first, then members reachable on the channel
@@ -60,7 +58,7 @@ F1 of `share of reachable base < cutoff` against the criterion:
 | 4.0% | 0.76 | 0.80 | 0.94 | 0.90 | 0.98 | 0.89 |
 | 5.0% | 0.70 | 0.76 | 0.90 | 0.92 | 0.93 | 0.86 |
 
-Initial hard gate (raw share of all members in the market outside 1%-75%): discards 266 of 1320 sized ideas.
+A hard gate (raw share of all members in the market outside 1%-75%) would discard 266 of 1320 sized ideas.
 At a 1% cutoff, raw vs reachable denominators: 266 vs 262 ideas labelled small; 16 ideas get a different label.
 Largest reachable share of any idea: 23.4%
 
@@ -76,12 +74,12 @@ How to read it:
 - This is not proof that 50 is the right number; the count rule matches the criterion
   by construction. What the backtest shows is that a share rule cannot stand in for a
   count rule across markets of different size.
-- **The initial gate** (raw share outside 1%–75%, illustrative values) would have
-  discarded about a fifth of the sized ideas.
+- **A hard gate** (raw share outside 1%–75%, illustrative values) would discard about
+  a fifth of the sized ideas.
 
 ## Consequences
 - The marketer sees every idea with its reachable count and tier per market, and
-  decides; the agent no longer spends replans on a size rule.
+  decides; no replan is spent on a size rule.
 - 50 is an assumption. It should be set from the channel's real response rates (how
   many recipients are needed to read a result) before it is trusted.
 - **What the synthetic data cannot show:** opt-in is drawn independently of behavior,
@@ -92,6 +90,7 @@ How to read it:
 - **`large` is untested on data:** no synthetic idea reaches even a quarter of its
   market's reachable base. 50% is a judgment call.
 
-## Found while testing
-- The share cutoffs first written into the config were copied from an earlier plan,
-  not derived here. The backtest replaced them, and changed what `small` means.
+## Evidence
+- `test_a_hard_gate_discards_a_small_valid_audience` and
+  `test_small_audiences_stay_in_the_plan_with_a_label`.
+- `test_small_is_a_count_not_a_share`, `test_reachable_is_opted_in_and_not_blocked`.

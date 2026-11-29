@@ -8,7 +8,7 @@ from audience.evidence import Evidence
 from audience.graph import run_plan
 from audience.sizing import DEFAULT_CUTOFFS, MARKET_OVERRIDES, TierCutoffs, cutoffs_for, size, tier
 from audience.text_to_sql import MockTextToSql
-from tests import initial_design
+from tests import failure_modes
 
 
 def tiny_warehouse() -> duckdb.DuckDBPyConnection:
@@ -84,9 +84,9 @@ def test_unretrieved_evidence_is_not_sized():
 # --- regression: advisory, not a gate --------------------------------------------------
 
 
-def test_initial_gate_discards_a_small_valid_audience():
+def test_a_hard_gate_discards_a_small_valid_audience():
     # 12 reachable members out of 20,000: a niche launch list the marketer may well want.
-    assert not initial_design.size_gate(matched=12, all_members=20_000)
+    assert not failure_modes.size_gate(matched=12, all_members=20_000)
 
 
 def test_small_audiences_stay_in_the_plan_with_a_label():
@@ -97,8 +97,8 @@ def test_small_audiences_stay_in_the_plan_with_a_label():
     tiers = {m.tier for s in out["sizing"] if s for m in s.markets}
     assert "small" in tiers
     tw_members = con.execute("select count(*) from members where market = 'TW'").fetchone()[0]
-    gated = [s for s in out["sizing"] if s and not initial_design.size_gate(s.matched, tw_members)]
-    assert gated, "the initial gate would have discarded at least one of these ideas"
+    gated = [s for s in out["sizing"] if s and not failure_modes.size_gate(s.matched, tw_members)]
+    assert gated, "a hard gate would have discarded at least one of these ideas"
 
 
 def _fake():
