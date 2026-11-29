@@ -146,3 +146,15 @@ def test_checkpointed_types_are_registered(con, fake_llm, caplog):
         {"action": "adjust", "idea": fps(session.history[-1])[0], "instruction": "last 60 days"}
     )
     assert "unregistered type" not in caplog.text
+
+
+def test_an_adjustment_that_changes_nothing_is_reported_not_applied(session):
+    # Found by the eval: the card was relabelled and the agent said "Adjusted" although
+    # the audience itself had not changed.
+    first = session.start(BRIEF)
+    target = fps(first)[0]
+    state = session.send(
+        {"action": "adjust", "idea": target, "instruction": "make it more premium"}
+    )
+    assert state["cards"][0] == first["cards"][0]
+    assert "could not apply" in state["message"].lower()

@@ -97,7 +97,9 @@ def revise(
         new_idea = adjust_idea(card.idea, reply.instruction, llm)
         new_fp = fingerprint(new_idea)
         shown = {fingerprint(c.idea) for i, c in enumerate(cards) if i != index}
-        if new_fp in excluded:
+        if new_idea.targeting == card.idea.targeting:
+            message = f"Could not apply '{reply.instruction}': the audience would not change."
+        elif new_fp in excluded:
             message = f"Not adjusted: that matches an idea you swapped out ('{reply.instruction}')."
         elif new_fp in shown:
             message = f"Not adjusted: that idea is already on the board ('{reply.instruction}')."
