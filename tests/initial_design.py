@@ -44,3 +44,16 @@ def sum_breakdown(reply) -> int:
 def settle(settled: dict, new_answers: dict) -> dict:
     """The first negotiator kept only the latest round's answers."""
     return dict(new_answers)
+
+
+# --- sizing: the initial hard gate ---------------------------------------------------
+
+GATE_SMALL = 0.01  # illustrative values
+GATE_LARGE = 0.9
+
+
+def size_gate(matched: int, all_members: int) -> bool:
+    """The initial design kept an idea only if its raw share of all members was inside
+    the gate; anything outside was discarded and the run replanned."""
+    share = matched / all_members
+    return GATE_SMALL <= share <= GATE_LARGE

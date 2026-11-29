@@ -144,7 +144,7 @@ def test_giving_up_cancels_and_marks_unretrieved(agent):
 
 def test_one_failing_branch_does_not_fail_the_run(con, fake_llm):
     agent = MockTextToSql(con, fail_on="add_to_cart")
-    out = run_plan(BRIEF, fake_llm, agent)
+    out = run_plan(BRIEF, fake_llm, agent, warehouse=con)
     status = {e.status for e in out["evidence"]}
     assert "error" in status
     assert "retrieved" in status
@@ -152,7 +152,7 @@ def test_one_failing_branch_does_not_fail_the_run(con, fake_llm):
 
 
 def test_evidence_comes_back_in_idea_order(con, fake_llm):
-    out = run_plan(BRIEF, fake_llm, MockTextToSql(con))
+    out = run_plan(BRIEF, fake_llm, MockTextToSql(con), warehouse=con)
     assert [e.fingerprint for e in out["evidence"]] == [fingerprint(h) for h in out["ideas"]]
 
 
@@ -175,7 +175,7 @@ class _SlowAgent(MockTextToSql):
 
 def test_fan_out_respects_the_concurrency_cap(con, fake_llm):
     agent = _SlowAgent(con)
-    run_plan(BRIEF, fake_llm, agent, max_concurrency=2)
+    run_plan(BRIEF, fake_llm, agent, warehouse=con, max_concurrency=2)
     assert agent.peak <= 2
 
 
@@ -183,5 +183,5 @@ def test_parallel_branches_can_share_one_agent(con, fake_llm):
     # Found while testing: a shared DuckDB connection is not thread-safe, so parallel
     # branches failed at random. Run several times to make a race likely to show.
     for _ in range(5):
-        out = run_plan(BRIEF, fake_llm, MockTextToSql(con), max_concurrency=5)
+        out = run_plan(BRIEF, fake_llm, MockTextToSql(con), warehouse=con, max_concurrency=5)
         assert [e.reason for e in out["evidence"] if e.status == "error"] == []

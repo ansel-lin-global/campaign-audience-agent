@@ -7,6 +7,7 @@ evidence branch per idea sizes it through the text-to-SQL agent (`Send` map-redu
 import operator
 from typing import Annotated, TypedDict
 
+import duckdb
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
@@ -14,6 +15,7 @@ from audience.brief import Brief
 from audience.evidence import Evidence, fetch_evidence
 from audience.hypothesis import Hypothesis, fingerprint, join, missing_required
 from audience.llm import ChatModel
+from audience.sizing import Sizing, size
 from audience.sources import SOURCES, Source
 from audience.text_to_sql import TextToSqlProvider
 
@@ -28,6 +30,7 @@ class PlanState(TypedDict, total=False):
     missing_required: list[str]
     evidence_raw: Annotated[list[Evidence], operator.add]  # branches append, in any order
     evidence: list[Evidence]  # one per idea, in idea order
+    sizing: list[Sizing | None]  # one per idea; None when there is no evidence to size
 
 
 class EvidenceTask(TypedDict):
@@ -75,7 +78,17 @@ def _evidence_join(state: PlanState) -> dict:
     return {"evidence": [by_fp[fingerprint(h)] for h in state["ideas"]]}
 
 
-def build_plan_graph(llm: ChatModel, provider: TextToSqlProvider):
+def _sizing_node(warehouse: duckdb.DuckDBPyConnection):
+    def run(state: PlanState) -> dict:
+        markets = state["brief"].markets
+        return {"sizing": [size(warehouse, e, markets) for e in state["evidence"]]}
+
+    return run
+
+
+def build_plan_graph(
+    llm: ChatModel, provider: TextToSqlProvider, warehouse: duckdb.DuckDBPyConnection
+):
     g = StateGraph(PlanState)
     for source in SOURCES.values():
         g.add_node(source.name, _source_node(source, llm))
@@ -86,7 +99,9 @@ def build_plan_graph(llm: ChatModel, provider: TextToSqlProvider):
     g.add_node("evidence_join", _evidence_join)
     g.add_conditional_edges("hypothesis_join", _fan_out, ["evidence_branch", "evidence_join"])
     g.add_edge("evidence_branch", "evidence_join")
-    g.add_edge("evidence_join", END)
+    g.add_node("sizing", _sizing_node(warehouse))
+    g.add_edge("evidence_join", "sizing")
+    g.add_edge("sizing", END)
     return g.compile()
 
 
@@ -94,7 +109,8 @@ def run_plan(
     brief: Brief,
     llm: ChatModel,
     provider: TextToSqlProvider,
+    warehouse: duckdb.DuckDBPyConnection,
     max_concurrency: int = EVIDENCE_MAX_CONCURRENCY,
 ) -> PlanState:
-    graph = build_plan_graph(llm, provider)
+    graph = build_plan_graph(llm, provider, warehouse)
     return graph.invoke({"brief": brief}, config={"max_concurrency": max_concurrency})
