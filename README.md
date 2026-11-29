@@ -21,25 +21,34 @@ credentials.
   LangGraph branches. A deterministic join removes duplicates by a targeting fingerprint
   and keeps every source that backed an idea, so provenance is visible and rules like
   "a launch must include the sales kit" can be enforced.
+  ([ADR 001](docs/adr/001-five-independent-hypothesis-sources.md))
 - **Agent-to-agent negotiation.** Each idea is sized by a separate text-to-SQL agent
   that may ask clarifying questions ("which date range?", "what counts as
   high-value?"). The agent answers them itself, one structured LLM call per round,
   while code enforces the guardrails: never add a market outside the brief, never
   change a settled value, never sum a per-segment breakdown into an audience size,
   give up cleanly when the brief has no answer.
+  ([ADR 002](docs/adr/002-agent-negotiates-clarifications.md))
 - **Map-reduce with failure isolation.** One `Send` branch per idea, a concurrency cap,
   and results returned in a stable order; a failing branch is marked, not fatal.
+  ([ADR 002](docs/adr/002-agent-negotiates-clarifications.md))
 - **Reachability-aware sizing.** Matched members, then members the channel can reach
   (opted in, not blocked), per market, through a fixed query the agent owns rather
   than LLM-written SQL. Size is an advisory label, never a gate; a backtest across
   markets of different size decided how "too small" is measured.
+  ([ADR 003](docs/adr/003-size-is-advisory.md))
 - **Human in the loop.** The graph pauses with `interrupt()` and resumes on the
   marketer's reply: adjust one card, swap it for another idea, or accept. A
   checkpointer keeps the plan, so a reply re-runs nothing upstream, and an idea the
   marketer swapped out never comes back.
+  ([ADR 004](docs/adr/004-conversational-refinement-loop.md))
 - **Evaluation built for trust.** Marketer feedback is the label. LLM judges run in
   shadow mode, see only what the labeller saw, and each graduates on its own when its
   Cohen's kappa against human labels clears the bar.
+  ([ADR 005](docs/adr/005-feedback-as-golden-labels.md))
+
+Each design choice has a decision record in [`docs/adr/`](docs/adr/) with its reasoning,
+trade-offs and the evidence behind it.
 
 ## Architecture
 
@@ -126,25 +135,6 @@ Agent> Adjusted 'Recent monitor browsers'.
                         Recent monitor browsers (only the last 30 days)  [llm, behavior, sales_kit]
                         adjusted by the marketer: 'only the last 30 days'
 ```
-
-## Design decisions
-
-Each decision has a record in [`docs/adr/`](docs/adr/) with its reasoning, trade-offs
-and the evidence behind it.
-
-- [Five independent sources, joined deterministically](docs/adr/001-five-independent-hypothesis-sources.md):
-  provenance and per-source rules need sources that are separate, not one blended call.
-- [The agent answers clarifying questions itself](docs/adr/002-agent-negotiates-clarifications.md):
-  marketers think in campaigns, not data definitions; they see the outcome as
-  conditions with a basis, not the transcript.
-- [Size is an advisory label; "too small" is a count](docs/adr/003-size-is-advisory.md):
-  whether a send can be read depends on how many people get it, and a backtest shows a
-  single share cutoff cannot capture that across markets of different size.
-- [A conversational refinement loop](docs/adr/004-conversational-refinement-loop.md):
-  one wrong idea should cost one adjustment, not a new plan.
-- [Feedback as golden labels, judges in shadow mode](docs/adr/005-feedback-as-golden-labels.md):
-  an LLM judge is used only once it measurably agrees with people, check by check, on
-  chance-corrected agreement.
 
 ## Engineering
 
