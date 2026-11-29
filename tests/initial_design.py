@@ -49,7 +49,7 @@ def settle(settled: dict, new_answers: dict) -> dict:
 # --- sizing: the initial hard gate ---------------------------------------------------
 
 GATE_SMALL = 0.01  # illustrative values
-GATE_LARGE = 0.9
+GATE_LARGE = 0.75
 
 
 def size_gate(matched: int, all_members: int) -> bool:
